@@ -1,42 +1,44 @@
 const express = require("express");
-const path = require("path");
-
 const app = express();
-const PORT = process.env.PORT || 3000;
 
-// เสิร์ฟหน้าเว็บ index.html ที่อยู่โฟลเดอร์เดียวกับ server.js (ถ้ามี)
+app.use(express.json({ limit: "2mb" }));
 app.use(express.static(__dirname));
 
-app.get("/", (req, res) => {
-  res.sendFile(path.join(__dirname, "index.html"), (err) => {
-    if (err) {
-      res.type("text/plain; charset=utf-8").send("Server is running. Use /run?code=...");
-    }
-  });
+// เก็บสคริปต์ชั่วคราวตามชื่อ (ถ้า Restart บน Render แผนฟรีจะหาย แนะนำต่อไฟล์/DB ถ้าจะเก็บถาวร)
+const scripts = new Map();
+
+function sanitizeSlug(raw) {
+  const cleaned = String(raw || "")
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9-]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return cleaned || "script";
+}
+
+// หน้าเว็บรับโค้ด + ชื่อ แล้วบันทึก
+app.post("/api/save", (req, res) => {
+  const slug = sanitizeSlug(req.body?.name);
+  const code = String(req.body?.code || "");
+  if (!code.trim()) {
+    return res.status(400).json({ ok: false, error: "empty code" });
+  }
+  scripts.set(slug, code);
+  return res.json({ ok: true, slug });
 });
 
-// รับ ?id=...&code=... แล้วถอดรหัส Base64 (UTF-8) ส่งกลับเป็นข้อความดิบ
-app.get("/run", (req, res) => {
-  const rawCode = req.query.code;
-  if (!rawCode) {
-    return res.status(400).type("text/plain; charset=utf-8").send("missing code");
+// Route สำหรับให้ Roblox HttpGet ดึงโค้ดจริง
+app.get("/run/:slug", (req, res) => {
+  const slug = sanitizeSlug(req.params.slug);
+  const code = scripts.get(slug);
+  if (!code) {
+    res.status(404).type("text/plain").send(`warn("[playpro_100] Script not found: ${slug}")`);
+    return;
   }
-
-  try {
-    // รองรับทั้งกรณี encodeURIComponent มาแล้ว และกรณีส่ง Base64 ตรงๆ (รวมถึง + ที่กลายเป็นช่องว่างใน query)
-    const normalized = decodeURIComponent(String(rawCode)).replace(/ /g, "+");
-    const decoded = Buffer.from(normalized, "base64").toString("utf8");
-
-    if (!decoded) {
-      return res.status(400).type("text/plain; charset=utf-8").send("empty code");
-    }
-
-    res.type("text/plain; charset=utf-8").send(decoded);
-  } catch (err) {
-    res.status(400).type("text/plain; charset=utf-8").send("invalid code");
-  }
+  res.type("text/plain; charset=utf-8").send(code);
 });
 
-app.listen(PORT, () => {
-  console.log(`Server listening on port ${PORT}`);
+const port = process.env.PORT || 3000;
+app.listen(port, () => {
+  console.log(`Server running on port ${port}`);
 });
