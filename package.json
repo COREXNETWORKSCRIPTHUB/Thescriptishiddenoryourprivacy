@@ -1,0 +1,12 @@
+{
+  "name": "run-roblox-xiropak",
+  "version": "1.0.0",
+  "description": "Lua/Luau obfuscator UI and /run decoder endpoint for Render Web Service",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2"
+  }
+}
