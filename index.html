@@ -15,6 +15,7 @@
       --cyan: #00e5ff;
       --violet: #7c4dff;
       --green: #00e676;
+      --warn: #ffb74d;
     }
 
     * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
@@ -44,11 +45,7 @@
       box-shadow: 0 0 24px rgba(0, 229, 255, 0.18);
     }
 
-    .hero-lock svg {
-      width: 28px;
-      height: 28px;
-      stroke: var(--cyan);
-    }
+    .hero-lock svg { width: 28px; height: 28px; stroke: var(--cyan); }
 
     h1 {
       margin: 2px 0 4px;
@@ -59,12 +56,7 @@
       -webkit-text-fill-color: transparent;
     }
 
-    .sub {
-      text-align: center;
-      color: var(--muted);
-      font-size: 0.9rem;
-      margin-bottom: 20px;
-    }
+    .sub { text-align: center; color: var(--muted); font-size: 0.9rem; margin-bottom: 20px; }
 
     .card {
       background: var(--panel);
@@ -74,15 +66,10 @@
       box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
     }
 
-    .row {
-      display: flex;
-      gap: 8px;
-      margin-bottom: 10px;
-      flex-wrap: wrap;
-    }
+    .row { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
 
-    .endpoint-input {
-      flex: 1 1 260px;
+    .input-box {
+      flex: 1 1 220px;
       background: var(--panel-2);
       border: 1px solid var(--border);
       color: var(--text);
@@ -93,7 +80,20 @@
       outline: none;
     }
 
-    .endpoint-input:focus { border-color: var(--cyan); }
+    .input-box:focus { border-color: var(--cyan); }
+
+    .preview-link {
+      width: 100%;
+      margin-bottom: 10px;
+      padding: 8px 12px;
+      border-radius: 9px;
+      background: rgba(0, 229, 255, 0.06);
+      border: 1px dashed rgba(0, 229, 255, 0.35);
+      color: #a5f3fc;
+      font-family: Consolas, monospace;
+      font-size: 0.82rem;
+      word-break: break-all;
+    }
 
     textarea {
       width: 100%;
@@ -109,10 +109,7 @@
       outline: none;
     }
 
-    textarea:focus {
-      border-color: var(--cyan);
-      box-shadow: 0 0 0 2px rgba(0, 229, 255, 0.14);
-    }
+    textarea:focus { border-color: var(--cyan); box-shadow: 0 0 0 2px rgba(0, 229, 255, 0.14); }
 
     .btn-primary {
       width: 100%;
@@ -129,33 +126,7 @@
 
     .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
 
-    .progress-box { display: none; margin-top: 14px; }
-    .progress-label {
-      text-align: center;
-      font-weight: 700;
-      color: var(--cyan);
-      margin-bottom: 6px;
-    }
-    .track {
-      height: 10px;
-      border-radius: 999px;
-      overflow: hidden;
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-    }
-    .fill {
-      height: 100%;
-      width: 0%;
-      background: linear-gradient(90deg, var(--violet), var(--cyan));
-      transition: width 0.04s linear;
-    }
-
-    .list {
-      margin-top: 22px;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-    }
+    .list { margin-top: 22px; display: flex; flex-direction: column; gap: 16px; }
 
     .item {
       background: var(--panel);
@@ -171,7 +142,12 @@
       margin-bottom: 10px;
       font-weight: 700;
       color: var(--cyan);
+      gap: 8px;
+      flex-wrap: wrap;
     }
+
+    .status-ok { color: var(--green); font-size: 0.82rem; }
+    .status-warn { color: var(--warn); font-size: 0.82rem; }
 
     pre {
       margin: 0;
@@ -186,12 +162,7 @@
       word-break: break-all;
     }
 
-    .actions {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-      margin-top: 10px;
-    }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
 
     .btn {
       flex: 1 1 130px;
@@ -236,26 +207,32 @@
       </svg>
     </div>
     <h1>ปกปิดสคริป</h1>
-    <div class="sub">Luau / Lua Obfuscator • TH / EN / PT-BR UTF-8 Safe</div>
+    <div class="sub">Luau / Lua Loader • Real Render Endpoint + Offline Byte Fallback</div>
 
     <div class="card">
       <div class="row">
         <input
-          id="endpointInput"
-          class="endpoint-input"
+          id="nameInput"
+          class="input-box"
           type="text"
-          value="https://run-roblox-xiropak.onrender.com/run"
-          aria-label="Endpoint URL"
+          value="hubv1"
+          placeholder="ตั้งชื่อสคริปต์ เช่น hubv1"
+          oninput="updatePreviewLink()"
+        />
+        <input
+          id="originInput"
+          class="input-box"
+          type="text"
+          value="https://thescriptishiddenoryourprivacy.onrender.com"
+          placeholder="โดเมนหลักของเซิร์ฟเวอร์"
+          oninput="updatePreviewLink()"
         />
       </div>
 
-      <textarea id="codeInput" placeholder="กรุณาใส่โค้ด (รองรับ ภาษาไทย / English / Português Brasil)"></textarea>
-      <button id="runBtn" class="btn-primary" onclick="processCode()">ปกปิด</button>
+      <div id="previewLink" class="preview-link"></div>
 
-      <div id="progressBox" class="progress-box">
-        <div id="progressLabel" class="progress-label">1%</div>
-        <div class="track"><div id="progressFill" class="fill"></div></div>
-      </div>
+      <textarea id="codeInput" placeholder="วางโค้ด Luau / Lua ที่รันได้จริง (รองรับ ไทย / EN / PT-BR)"></textarea>
+      <button id="runBtn" class="btn-primary" onclick="saveAndBuild()">บันทึกและสร้างลิงก์จริง</button>
     </div>
 
     <div id="results" class="list"></div>
@@ -266,42 +243,41 @@
   <script>
     let count = 0;
 
-    function toBase64Utf8(str) {
-      const bytes = new TextEncoder().encode(str);
-      let bin = "";
-      bytes.forEach((b) => { bin += String.fromCharCode(b); });
-      return btoa(bin);
+    function sanitizeSlug(raw) {
+      const cleaned = (raw || "")
+        .toLowerCase()
+        .trim()
+        .replace(/[^a-z0-9-]+/g, "-")
+        .replace(/^-+|-+$/g, "");
+      return cleaned || "script";
     }
 
-    function buildObfuscated(source) {
+    function getBaseOrigin() {
+      return (document.getElementById("originInput").value || window.location.origin)
+        .trim()
+        .replace(/\/+$/, "");
+    }
+
+    function buildRealLink(slug) {
+      return `${getBaseOrigin()}/run/${slug}`;
+    }
+
+    function updatePreviewLink() {
+      const slug = sanitizeSlug(document.getElementById("nameInput").value);
+      document.getElementById("previewLink").textContent = buildRealLink(slug);
+    }
+
+    function buildOfflineBytes(source) {
       const bytes = Array.from(new TextEncoder().encode(source)).join(",");
-      const loader = [
+      return [
+        "--Viewing this script is not permitted--",
         "local _b = {" + bytes + "}",
         "local _s = table.create(#_b)",
-        "for _i = 1, #_b do",
-        "\t_s[_i] = string.char(_b[_i])",
-        "end",
-        "local _loader = loadstring or load",
-        "if not _loader then",
-        "\twarn('[playpro_100] Executor does not support loadstring')",
-        "\treturn",
-        "end",
-        "local _fn, _err = _loader(table.concat(_s))",
-        "if not _fn then",
-        "\twarn('[playpro_100] Compile error:', _err)",
-        "\treturn",
-        "end",
-        "task.spawn(function()",
-        "\tlocal _ok, _runErr = pcall(_fn)",
-        "\tif not _ok then",
-        "\t\twarn('[playpro_100] Runtime error:', _runErr)",
-        "\tend",
-        "end)"
+        "for _i = 1, #_b do _s[_i] = string.char(_b[_i]) end",
+        "local _fn, _err = (loadstring or load)(table.concat(_s))",
+        "if not _fn then warn('[playpro_100] compile:', _err) return end",
+        "task.spawn(function() local ok, e = pcall(_fn) if not ok then warn('[playpro_100] runtime:', e) end end)"
       ].join("\n");
-
-      return "--Viewing this script is not permitted--\n"
-        + loader
-        + "\n--Viewing this script is not permitted--";
     }
 
     function notify(msg) {
@@ -325,7 +301,7 @@
       notify(msg);
     }
 
-    function processCode() {
+    async function saveAndBuild() {
       const source = document.getElementById("codeInput").value.trim();
       if (!source) {
         notify("กรุณาใส่โค้ดก่อนครับ");
@@ -333,62 +309,50 @@
       }
 
       const btn = document.getElementById("runBtn");
-      const box = document.getElementById("progressBox");
-      const label = document.getElementById("progressLabel");
-      const fill = document.getElementById("progressFill");
-
       btn.disabled = true;
-      box.style.display = "block";
 
-      let p = 1;
-      label.textContent = "1%";
-      fill.style.width = "1%";
+      const slug = sanitizeSlug(document.getElementById("nameInput").value);
+      const origin = getBaseOrigin();
+      const link = buildRealLink(slug);
+      const loadstringCmd = `--Viewing this script is not permitted--\nloadstring(game:HttpGet("${link}"))()`;
+      const offlineCode = buildOfflineBytes(source);
 
-      const timer = setInterval(() => {
-        p += 4;
-        if (p >= 100) {
-          p = 100;
-          clearInterval(timer);
-          label.textContent = "100%";
-          fill.style.width = "100%";
+      let savedOk = false;
+      try {
+        const res = await fetch(`${origin}/api/save`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: slug, code: source })
+        });
+        const data = await res.json();
+        savedOk = Boolean(res.ok && data.ok);
+      } catch (_) {
+        savedOk = false;
+      }
 
-          setTimeout(() => {
-            appendResult(source);
-            btn.disabled = false;
-            box.style.display = "none";
-          }, 160);
-        } else {
-          label.textContent = p + "%";
-          fill.style.width = p + "%";
-        }
-      }, 22);
-    }
-
-    function appendResult(source) {
       count += 1;
-      const endpoint = document.getElementById("endpointInput").value.trim().replace(/\/+$/, "") || "https://run-roblox-xiropak.onrender.com/run";
-      const encoded = encodeURIComponent(toBase64Utf8(source));
-      const link = `${endpoint}?id=${count}&code=${encoded}`;
-      const loadstringCmd = `loadstring(game:HttpGet("${link}"))()`;
-      const boxedCode = buildObfuscated(source);
-
       const item = document.createElement("div");
       item.className = "item";
 
       const top = document.createElement("div");
       top.className = "item-top";
-      top.textContent = `#${count}`;
+      top.innerHTML = `
+        <span>#${count} • ${slug}</span>
+        <span class="${savedOk ? "status-ok" : "status-warn"}">
+          ${savedOk ? "บันทึกบนเซิร์ฟเวอร์แล้ว (พร้อม HttpGet)" : "ยังไม่ถึงเซิร์ฟเวอร์ (ใช้ Byte Array แทนได้)"}
+        </span>
+      `;
 
       const pre = document.createElement("pre");
-      pre.textContent = boxedCode;
+      pre.textContent = savedOk ? loadstringCmd : offlineCode;
 
       const actions = document.createElement("div");
       actions.className = "actions";
 
       const b1 = document.createElement("button");
       b1.className = "btn";
-      b1.textContent = "คัดลอกโค้ด";
-      b1.onclick = () => copyValue(boxedCode, "คัดลอกโค้ดแล้ว!");
+      b1.textContent = "คัดลอก Loadstring";
+      b1.onclick = () => copyValue(loadstringCmd, "คัดลอก Loadstring แล้ว!");
 
       const b2 = document.createElement("button");
       b2.className = "btn";
@@ -397,13 +361,18 @@
 
       const b3 = document.createElement("button");
       b3.className = "btn";
-      b3.textContent = "คัดลอก Loadstring";
-      b3.onclick = () => copyValue(loadstringCmd, "คัดลอก Loadstring แล้ว!");
+      b3.textContent = "คัดลอก Byte Array";
+      b3.onclick = () => copyValue(offlineCode, "คัดลอก Byte Array แล้ว!");
 
       actions.append(b1, b2, b3);
       item.append(top, pre, actions);
-      document.getElementById("results").appendChild(item);
+      document.getElementById("results").prepend(item);
+
+      notify(savedOk ? "บันทึกและสร้างลิงก์จริงแล้ว!" : "เซิร์ฟเวอร์ไม่ตอบ — ใช้ Byte Array ได้เลย");
+      btn.disabled = false;
     }
+
+    updatePreviewLink();
   </script>
 </body>
 </html>
