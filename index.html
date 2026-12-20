@@ -251,8 +251,20 @@
 
     function buildObfuscated(source) {
       const bytes = Array.from(new TextEncoder().encode(source)).join(",");
-      const loader = `local _b={${bytes}} local _s={} for _i=1,#_b do _s[_i]=string.char(_b[_i]) end return (loadstring or load)(table.concat(_s))()`;
-      return `~--==This script may not be disclosed==--~\n${loader}\n-This script may not be disclosed-`;
+      const loader = [
+        "local _b = {" + bytes + "}",
+        "local _s = table.create(#_b)",
+        "for _i = 1, #_b do",
+        "\t_s[_i] = string.char(_b[_i])",
+        "end",
+        "local _fn = (loadstring or load)(table.concat(_s))",
+        "if _fn then",
+        "\ttask.spawn(_fn)",
+        "end"
+      ].join("\n");
+      return "--Viewing this script is not permitted--\n"
+        + loader
+        + "\n--Viewing this script is not permitted--";
     }
 
     function notify(msg) {
