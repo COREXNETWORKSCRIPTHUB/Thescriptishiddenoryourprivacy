@@ -82,6 +82,42 @@
 
     .input-box:focus { border-color: var(--cyan); }
 
+    .upload-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--panel-2);
+      border: 1px dashed rgba(0, 229, 255, 0.4);
+    }
+
+    .upload-btn {
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid rgba(0, 229, 255, 0.5);
+      background: rgba(0, 229, 255, 0.12);
+      color: var(--cyan);
+      font-weight: 700;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+
+    .upload-btn:hover { background: rgba(0, 229, 255, 0.22); }
+
+    .upload-status {
+      flex: 1 1 220px;
+      font-size: 0.84rem;
+      color: var(--muted);
+      word-break: break-word;
+    }
+
+    .upload-status.done { color: var(--green); font-weight: 700; }
+    .upload-status.err { color: var(--warn); font-weight: 700; }
+
     .preview-link {
       width: 100%;
       margin-bottom: 10px;
@@ -193,6 +229,7 @@
       opacity: 0;
       pointer-events: none;
       transition: opacity 0.2s;
+      z-index: 50;
     }
 
     .toast.show { opacity: 1; }
@@ -207,7 +244,7 @@
       </svg>
     </div>
     <h1>ปกปิดสคริป</h1>
-    <div class="sub">Luau / Lua Loader • Real Render Endpoint + Offline Byte Fallback</div>
+    <div class="sub">Luau / Lua Loader • Real Render Endpoint + File Upload + Offline Byte Fallback</div>
 
     <div class="card">
       <div class="row">
@@ -229,9 +266,15 @@
         />
       </div>
 
+      <div class="upload-box">
+        <label class="upload-btn" for="fileInput">อัปโหลดไฟล์ (.lua / .luau / .txt)</label>
+        <input id="fileInput" type="file" accept=".lua,.luau,.txt,text/plain" hidden />
+        <div id="uploadStatus" class="upload-status">ยังไม่ได้เลือกไฟล์</div>
+      </div>
+
       <div id="previewLink" class="preview-link"></div>
 
-      <textarea id="codeInput" placeholder="วางโค้ด Luau / Lua ที่รันได้จริง (รองรับ ไทย / EN / PT-BR)"></textarea>
+      <textarea id="codeInput" placeholder="วางโค้ด Luau / Lua หรืออัปโหลดไฟล์ด้านบน (รองรับ ไทย / EN / PT-BR)"></textarea>
       <button id="runBtn" class="btn-primary" onclick="saveAndBuild()">บันทึกและสร้างลิงก์จริง</button>
     </div>
 
@@ -284,7 +327,7 @@
       const el = document.getElementById("toast");
       el.textContent = msg;
       el.classList.add("show");
-      setTimeout(() => el.classList.remove("show"), 1600);
+      setTimeout(() => el.classList.remove("show"), 1800);
     }
 
     async function copyValue(text, msg) {
@@ -301,10 +344,43 @@
       notify(msg);
     }
 
+    function setUploadStatus(text, state) {
+      const el = document.getElementById("uploadStatus");
+      el.textContent = text;
+      el.className = "upload-status" + (state ? ` ${state}` : "");
+    }
+
+    document.getElementById("fileInput").addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = () => {
+        const content = String(reader.result || "");
+        document.getElementById("codeInput").value = content;
+
+        const baseName = file.name.replace(/\.[^.]+$/, "");
+        const slug = sanitizeSlug(baseName);
+        document.getElementById("nameInput").value = slug;
+        updatePreviewLink();
+
+        const msg = `อัปโหลดเสร็จแล้ว: ${file.name} (${content.length.toLocaleString()} ตัวอักษร)`;
+        setUploadStatus(msg, "done");
+        notify(msg);
+      };
+      reader.onerror = () => {
+        const msg = `อ่านไฟล์ไม่สำเร็จ: ${file.name}`;
+        setUploadStatus(msg, "err");
+        notify(msg);
+      };
+      reader.readAsText(file, "utf-8");
+      e.target.value = "";
+    });
+
     async function saveAndBuild() {
       const source = document.getElementById("codeInput").value.trim();
       if (!source) {
-        notify("กรุณาใส่โค้ดก่อนครับ");
+        notify("กรุณาใส่โค้ดหรืออัปโหลดไฟล์ก่อนครับ");
         return;
       }
 
