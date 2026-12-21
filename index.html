@@ -64,6 +64,14 @@
       border-radius: 14px;
       padding: 16px;
       box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+      margin-bottom: 18px;
+    }
+
+    .card-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--cyan);
+      margin-bottom: 10px;
     }
 
     .row { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
@@ -133,14 +141,14 @@
 
     textarea {
       width: 100%;
-      min-height: 190px;
+      min-height: 175px;
       background: var(--panel-2);
       color: #a5f3fc;
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 14px;
       font-family: Consolas, 'Courier New', monospace;
-      font-size: 0.92rem;
+      font-size: 0.9rem;
       resize: vertical;
       outline: none;
     }
@@ -161,6 +169,21 @@
     }
 
     .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .btn-secondary {
+      width: 100%;
+      margin-top: 12px;
+      padding: 12px;
+      border: 1px solid rgba(124, 77, 255, 0.65);
+      border-radius: 10px;
+      font-size: 0.98rem;
+      font-weight: 700;
+      color: var(--text);
+      background: linear-gradient(90deg, rgba(124, 77, 255, 0.35), rgba(0, 229, 255, 0.2));
+      cursor: pointer;
+    }
+
+    .btn-secondary:disabled { opacity: 0.55; cursor: not-allowed; }
 
     .list { margin-top: 22px; display: flex; flex-direction: column; gap: 16px; }
 
@@ -196,6 +219,8 @@
       font-size: 0.85rem;
       white-space: pre-wrap;
       word-break: break-all;
+      max-height: 360px;
+      overflow: auto;
     }
 
     .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
@@ -244,9 +269,10 @@
       </svg>
     </div>
     <h1>ปกปิดสคริป</h1>
-    <div class="sub">Luau / Lua Loader • Real Render Endpoint + File Upload + Offline Byte Fallback</div>
+    <div class="sub">Luau / Lua Loader • Real Render Endpoint + File Upload + Decode & Download</div>
 
     <div class="card">
+      <div class="card-title">ปกปิด / บันทึกสคริปต์</div>
       <div class="row">
         <input
           id="nameInput"
@@ -278,6 +304,23 @@
       <button id="runBtn" class="btn-primary" onclick="saveAndBuild()">บันทึกและสร้างลิงก์จริง</button>
     </div>
 
+    <div class="card">
+      <div class="card-title">ถอดรหัสโค้ด (ใส่ลิงก์หรือโค้ด)</div>
+      <textarea id="decodeInput" placeholder="วางลิงก์ (เช่น https://.../run/hubv1 หรือ ?code=...) หรือโค้ด Byte Array local _b = {...}"></textarea>
+      <button id="decodeBtn" class="btn-secondary" onclick="decodeInputValue()">ถอดรหัสทั้งหมด</button>
+
+      <div id="decodeOutputBox" style="display:none; margin-top:12px;">
+        <div class="item-top">
+          <span id="decodeMeta">ผลลัพธ์ที่ถอดรหัสแล้ว</span>
+        </div>
+        <pre id="decodeOutput"></pre>
+        <div class="actions">
+          <button class="btn" onclick="copyDecoded()">คัดลอก</button>
+          <button class="btn" onclick="downloadDecodedFile()">ดาวน์โหลดไฟล์</button>
+        </div>
+      </div>
+    </div>
+
     <div id="results" class="list"></div>
   </div>
 
@@ -285,6 +328,8 @@
 
   <script>
     let count = 0;
+    let lastDecodedText = "";
+    let lastDecodedName = "decoded_script.lua";
 
     function sanitizeSlug(raw) {
       const cleaned = (raw || "")
@@ -323,6 +368,122 @@
       ].join("\n");
     }
 
+    function decodeBase64Utf8(b64) {
+      const normalized = b64.replace(/-/g, "+").replace(/_/g, "/").replace(/\s+/g, "");
+      const bin = atob(normalized);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i += 1) {
+        bytes[i] = bin.charCodeAt(i);
+      }
+      return new TextDecoder("utf-8").decode(bytes);
+    }
+
+    function extractByteArrayText(raw) {
+      const match = raw.match(/(?:local\s+)?_b\s*=\s*\{([\s\S]*?)\}/i);
+      if (!match) return null;
+      const parts = match[1].split(",").map((s) => s.trim()).filter(Boolean);
+      if (!parts.length) return null;
+      const bytes = new Uint8Array(parts.length);
+      for (let i = 0; i < parts.length; i += 1) {
+        const num = Number(parts[i]);
+        if (!Number.isInteger(num) || num < 0 || num > 255) {
+          throw new Error("พบบางค่าใน Byte Array ไม่ใช่เลข 0-255");
+        }
+        bytes[i] = num;
+      }
+      return new TextDecoder("utf-8").decode(bytes);
+    }
+
+    function unwrapHttpGetUrl(raw) {
+      const trimmed = raw.trim();
+      const httpMatch = trimmed.match(/HttpGet\(\s*["']([^"']+)["']\s*\)/i);
+      if (httpMatch) return httpMatch[1];
+      if (/^https?:\/\//i.test(trimmed)) return trimmed;
+      return null;
+    }
+
+    function extractSlugFromUrl(urlStr) {
+      try {
+        const u = new URL(urlStr);
+        const seg = u.pathname.split("/").filter(Boolean).pop();
+        return sanitizeSlug(seg || "script");
+      } catch (_) {
+        return sanitizeSlug(document.getElementById("nameInput").value);
+      }
+    }
+
+    function decodeAnyLuaPayload(raw) {
+      const text = String(raw || "").trim();
+      if (!text) throw new Error("ว่างเปล่า");
+
+      // 1) Byte array inside Lua code
+      const bytesDecoded = extractByteArrayText(text);
+      if (bytesDecoded !== null) {
+        const nested = extractByteArrayText(bytesDecoded);
+        return nested !== null ? nested : bytesDecoded;
+      }
+
+      // 2) Base64 directly
+      if (/^[A-Za-z0-9+/=_-]{24,}$/.test(text.replace(/\s+/g, ""))) {
+        try {
+          return decodeBase64Utf8(text);
+        } catch (_) {
+          // fall through
+        }
+      }
+
+      return text;
+    }
+
+    async function decodeInputValue() {
+      const raw = document.getElementById("decodeInput").value.trim();
+      if (!raw) {
+        notify("กรุณาวางลิงก์หรือโค้ดก่อนครับ");
+        return;
+      }
+
+      const btn = document.getElementById("decodeBtn");
+      btn.disabled = true;
+
+      try {
+        let payload = raw;
+        let filenameBase = sanitizeSlug(document.getElementById("nameInput").value || "decoded");
+
+        const targetUrl = unwrapHttpGetUrl(raw);
+        if (targetUrl) {
+          filenameBase = extractSlugFromUrl(targetUrl);
+          const parsedUrl = new URL(targetUrl);
+          const codeParam = parsedUrl.searchParams.get("code");
+          if (codeParam) {
+            payload = decodeBase64Utf8(decodeURIComponent(codeParam));
+          } else {
+            const res = await fetch(targetUrl, { cache: "no-store" });
+            if (!res.ok) {
+              throw new Error(`ดึงลิงก์ไม่สำเร็จ (HTTP ${res.status})`);
+            }
+            payload = await res.text();
+          }
+        }
+
+        const decoded = decodeAnyLuaPayload(payload);
+        lastDecodedText = decoded;
+        lastDecodedName = `${filenameBase}-decoded.lua`;
+
+        document.getElementById("decodeMeta").textContent = `ถอดรหัสแล้ว • ${lastDecodedName} (${decoded.length.toLocaleString()} ตัวอักษร)`;
+        document.getElementById("decodeOutput").textContent = decoded;
+        document.getElementById("decodeOutputBox").style.display = "block";
+        notify("ถอดรหัสเสร็จแล้ว!");
+      } catch (err) {
+        const msg = err && err.message ? err.message : "ถอดรหัสไม่สำเร็จ";
+        document.getElementById("decodeMeta").textContent = `ผิดพลาด: ${msg}`;
+        document.getElementById("decodeOutput").textContent = "";
+        document.getElementById("decodeOutputBox").style.display = "block";
+        notify(msg);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
     function notify(msg) {
       const el = document.getElementById("toast");
       el.textContent = msg;
@@ -342,6 +503,29 @@
         document.body.removeChild(ta);
       }
       notify(msg);
+    }
+
+    function copyDecoded() {
+      if (!lastDecodedText) return;
+      copyValue(lastDecodedText, "คัดลอกโค้ดที่ถอดรหัสแล้ว!");
+    }
+
+    function downloadTextFile(filename, content) {
+      const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      notify(`ดาวน์โหลด ${filename} แล้ว!`);
+    }
+
+    function downloadDecodedFile() {
+      if (!lastDecodedText) return;
+      downloadTextFile(lastDecodedName, lastDecodedText);
     }
 
     function setUploadStatus(text, state) {
@@ -440,7 +624,12 @@
       b3.textContent = "คัดลอก Byte Array";
       b3.onclick = () => copyValue(offlineCode, "คัดลอก Byte Array แล้ว!");
 
-      actions.append(b1, b2, b3);
+      const b4 = document.createElement("button");
+      b4.className = "btn";
+      b4.textContent = "ดาวน์โหลดไฟล์";
+      b4.onclick = () => downloadTextFile(`${slug}.lua`, source);
+
+      actions.append(b1, b2, b3, b4);
       item.append(top, pre, actions);
       document.getElementById("results").prepend(item);
 
